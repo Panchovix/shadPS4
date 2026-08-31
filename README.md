@@ -3,6 +3,62 @@ SPDX-FileCopyrightText: 2026 shadPS4 Emulator Project
 SPDX-License-Identifier: GPL-2.0-or-later
 -->
 
+# About this fork
+
+A fork of [shadPS4](https://github.com/shadps4-emu/shadPS4) for **Rock Band 4** and other games
+that drive several instrument controllers at once. Everything below this section is the upstream
+README, unchanged.
+
+## What it changes
+
+- **A device class per controller port.** Upstream has a single global special pad class, so every
+  port reports the same kind of device. Rock Band needs a guitar on one port and drums on another
+  at the same time. The class is now set per port, and controllers that SDL recognises as a guitar
+  or a drum kit are detected automatically.
+- **A configurable microphone player.** Only one host microphone is exposed, so capture is limited
+  to one player slot. That slot is now selectable, which lets the singer be a different player from
+  the one holding an instrument.
+- **Microphone selection by name.** The device used to be resolved from a stored SDL device id.
+  Those are assigned per run and do not survive a replug or a reboot, so a saved id could silently
+  select a different microphone. Names are matched first; numeric ids still work.
+- **The main executable is reported as `eboot.bin`.** `sceKernelGetModuleInfoInternal` returned the
+  name from the dynamic module info, which is always built as `<module>.sprx`. Plugins that walk
+  the module list to find the game look for `eboot.bin`, so they could not resolve its base
+  address. This now matches what the real system reports.
+- **Windows builds published from a version tag**, because the upstream release job only runs on
+  the official repository.
+
+## Settings
+
+The new settings live in `config.json` and in the Big Picture settings dialog (`-b`).
+
+| Key | Section | Meaning |
+| --- | --- | --- |
+| `special_pad_class_ports` | `Input` | Four entries, one per player port. `0` falls back to the global `use_special_pad` pair and then to SDL detection; otherwise it is a device class, where `1` is a guitar and `2` is drums. |
+| `mic_player_index` | `Audio` | Which player slot owns the microphone, `1` to `4`. |
+| `sdl_mic_device` | `Audio` | `"None"`, `"Default Device"`, or the name SDL reports for the device. |
+
+A guitar on player 1 and vocals on player 2:
+
+```json
+"Input": { "special_pad_class_ports": [1, 0, 0, 0] },
+"Audio": { "mic_player_index": 2 }
+```
+
+Auto-detection only fires when SDL reports the controller as a guitar or a drum kit. Instruments
+that reach the PC through an adapter usually present themselves as a plain gamepad, so set the
+port explicitly in that case.
+
+## Running Rock Band 4 Deluxe
+
+The mod is a GoldHEN plugin, and two of its paths differ from a real console:
+
+- Put `RB4DX-Plugin.prx` in `%APPDATA%/shadPS4/custom_modules/<TITLE_ID>/`. Modules there are
+  loaded *and started*, which a plugin needs; a plugin dropped in the game's `sce_module` folder
+  is never started, because that folder is only searched by name for system libraries.
+- Put the `GoldHEN` folder in `%APPDATA%/shadPS4/data/`, so that the plugin finds
+  `/data/GoldHEN/RB4DX/`. The guest `/data` mount is shared by every game and is not per title.
+
 <h1 align="center">
   <br>
   <a href="https://shadps4.net/"><img src="https://github.com/shadps4-emu/shadPS4/blob/main/.github/shadps4.png" width="220"></a>
