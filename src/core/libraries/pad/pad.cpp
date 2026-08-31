@@ -62,6 +62,37 @@ int PS4_SYSV_ABI scePadConnectPort() {
     return ORBIS_OK;
 }
 
+// Returns the 0-based player port a controller is bound to, or -1 when it is not assigned to
+// any user (the shared fallback controller, for instance).
+static s32 PortIndexOf(const GameController* controller) {
+    if (controller->user_id == ORBIS_USER_SERVICE_USER_ID_INVALID) {
+        return -1;
+    }
+    const auto* u = UserManagement.GetUserByID(controller->user_id);
+    if (u == nullptr || u->player_index < 1 || u->player_index > 4) {
+        return -1;
+    }
+    return u->player_index - 1;
+}
+
+// Resolves the device class reported for a controller, in order of decreasing specificity:
+// a per-port override, then the global special pad pair, then auto-detection from SDL. Games
+// such as Rock Band drive several instrument classes at once, which the global setting on its
+// own cannot express.
+static OrbisPadDeviceClass ResolveDeviceClass(const GameController* controller) {
+    const s32 port = PortIndexOf(controller);
+    if (port >= 0) {
+        const s32 forced = EmulatorSettings.GetSpecialPadClassPorts()[port];
+        if (forced != 0) {
+            return (OrbisPadDeviceClass)forced;
+        }
+    }
+    if (EmulatorSettings.IsUsingSpecialPad()) {
+        return (OrbisPadDeviceClass)EmulatorSettings.GetSpecialPadClass();
+    }
+    return controller->GetPadClassFromSDL();
+}
+
 int PS4_SYSV_ABI scePadDeviceClassGetExtendedInformation(
     s32 handle, OrbisPadDeviceClassExtendedInformation* pExtInfo) {
     auto it = handle_to_controller_map.find(handle);
@@ -70,9 +101,7 @@ int PS4_SYSV_ABI scePadDeviceClassGetExtendedInformation(
     }
     LOG_ERROR(Lib_Pad, "(STUBBED) called");
     std::memset(pExtInfo, 0, sizeof(OrbisPadDeviceClassExtendedInformation));
-    if (EmulatorSettings.IsUsingSpecialPad()) {
-        pExtInfo->deviceClass = (OrbisPadDeviceClass)EmulatorSettings.GetSpecialPadClass();
-    }
+    pExtInfo->deviceClass = ResolveDeviceClass(it->second);
     return ORBIS_OK;
 }
 
@@ -151,9 +180,7 @@ int PS4_SYSV_ABI scePadGetControllerInformation(s32 handle, OrbisPadControllerIn
     pInfo->deviceClass = OrbisPadDeviceClass::Standard;
     pInfo->connected = state.connected;
     if (state.connected) {
-        pInfo->deviceClass = EmulatorSettings.IsUsingSpecialPad()
-                                 ? (OrbisPadDeviceClass)EmulatorSettings.GetSpecialPadClass()
-                                 : OrbisPadDeviceClass::Standard;
+        pInfo->deviceClass = ResolveDeviceClass(it->second);
     }
     LOG_DEBUG(Lib_Pad, "c: {} cc: {}, ct: {}, dc: {}", pInfo->connected, pInfo->connectedCount,
               pInfo->connectionType, std::to_underlying(pInfo->deviceClass));
@@ -337,10 +364,16 @@ int PS4_SYSV_ABI scePadOpen(Libraries::UserService::OrbisUserServiceUserId userI
     s32 new_handle = pad_handle_counter++;
     pad_handle_map[{userId, type, index}] = new_handle;
 
-    handle_to_controller_map[new_handle] =
-        controllers[type == (EmulatorSettings.IsUsingSpecialPad() ? 2 : 0)
-                        ? UserManagement.GetUserByID(userId)->player_index - 1
-                        : 4];
+    // A controller that auto-detects as an instrument is reached through the special pad port,
+    // exactly like one the user explicitly configured as a special pad.
+    const s32 player_index = u->player_index - 1;
+    bool special = EmulatorSettings.IsUsingSpecialPad();
+    if (!special && player_index >= 0 && player_index < 4) {
+        special = EmulatorSettings.GetSpecialPadClassPorts()[player_index] != 0 ||
+                  controllers[player_index]->GetPadClassFromSDL() != OrbisPadDeviceClass::Standard;
+    }
+    const s32 expected_type = special ? ORBIS_PAD_PORT_TYPE_SPECIAL : ORBIS_PAD_PORT_TYPE_STANDARD;
+    handle_to_controller_map[new_handle] = controllers[type == expected_type ? player_index : 4];
     LOG_INFO(Lib_Pad,
              "called user_id = {}, type = {}, index = {}, player index = {}, out handle = {}",
              userId, type, index, u->player_index, new_handle);

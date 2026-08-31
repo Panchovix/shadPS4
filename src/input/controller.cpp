@@ -259,6 +259,21 @@ void GameControllers::ResetLightbarColors() {
     }
 }
 
+Libraries::Pad::OrbisPadDeviceClass GameController::GetPadClassFromSDL() const {
+    using Libraries::Pad::OrbisPadDeviceClass;
+    if (m_sdl_gamepad == nullptr) {
+        return OrbisPadDeviceClass::Standard;
+    }
+    switch (SDL_GetJoystickType(SDL_GetGamepadJoystick(m_sdl_gamepad))) {
+    case SDL_JOYSTICK_TYPE_GUITAR:
+        return OrbisPadDeviceClass::Guitar;
+    case SDL_JOYSTICK_TYPE_DRUM_KIT:
+        return OrbisPadDeviceClass::Drum;
+    default:
+        return OrbisPadDeviceClass::Standard;
+    }
+}
+
 bool GameController::SetVibration(u8 smallMotor, u8 largeMotor) {
     if (m_sdl_gamepad != nullptr) {
         return SDL_RumbleGamepad(m_sdl_gamepad, (smallMotor / 255.0f) * 0xFFFF,

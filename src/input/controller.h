@@ -105,6 +105,10 @@ public:
     void PollLightColour();
     bool SetVibration(u8 smallMotor, u8 largeMotor);
     void SetTouchpadState(int touchIndex, bool touchDown, float x, float y);
+    /// Detects a special pad class (guitar, drum kit) from the SDL joystick type, so that
+    /// games using several different instruments at once report the right class per port.
+    /// Returns Standard when the controller is not a recognised special device.
+    Libraries::Pad::OrbisPadDeviceClass GetPadClassFromSDL() const;
 
     float gyro_buf[3] = {0.0f, 0.0f, 0.0f}, accel_buf[3] = {0.0f, 9.81f, 0.0f};
     s32 user_id = Libraries::UserService::ORBIS_USER_SERVICE_USER_ID_INVALID;

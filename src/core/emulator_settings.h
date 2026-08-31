@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <filesystem>
 #include <functional>
@@ -324,6 +325,11 @@ struct InputSettings {
     Setting<int> usb_device_backend{UsbBackendType::Real}; // specific
     Setting<bool> use_special_pad{false};
     Setting<int> special_pad_class{1};
+    // Per-port device class override; index 0-3 maps to players 1-4. A zero leaves the port on
+    // the global use_special_pad/special_pad_class pair, any other value is an
+    // OrbisPadDeviceClass (1 = guitar, 2 = drums) forced on that port alone, so that several
+    // different instruments can be driven at the same time.
+    Setting<std::array<int, 4>> special_pad_class_ports{std::array<int, 4>{0, 0, 0, 0}};
     Setting<bool> motion_controls_enabled{true}; // specific
     Setting<bool> use_unified_input_config{true};
     Setting<std::string> default_controller_id{""};
@@ -355,10 +361,11 @@ struct InputSettings {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(InputSettings, cursor_state, cursor_hide_timeout,
                                    usb_device_backend, use_special_pad, special_pad_class,
-                                   motion_controls_enabled, use_unified_input_config,
-                                   default_controller_id, background_controller_input,
-                                   ime_accessibility_enabled, ime_url_mail_short_panel, camera_id,
-                                   is_circle_enter, use_mice_as_mice)
+                                   special_pad_class_ports, motion_controls_enabled,
+                                   use_unified_input_config, default_controller_id,
+                                   background_controller_input, ime_accessibility_enabled,
+                                   ime_url_mail_short_panel, camera_id, is_circle_enter,
+                                   use_mice_as_mice)
 // -------------------------------
 // Audio settings
 // -------------------------------
@@ -770,6 +777,7 @@ public:
     SETTING_FORWARD(m_input, DefaultControllerId, default_controller_id)
     SETTING_FORWARD_BOOL(m_input, UsingSpecialPad, use_special_pad)
     SETTING_FORWARD(m_input, SpecialPadClass, special_pad_class)
+    SETTING_FORWARD(m_input, SpecialPadClassPorts, special_pad_class_ports)
     SETTING_FORWARD_BOOL(m_input, UseUnifiedInputConfig, use_unified_input_config)
     SETTING_FORWARD(m_input, CameraId, camera_id)
     SETTING_FORWARD_BOOL(m_input, CircleEnter, is_circle_enter)
