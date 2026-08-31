@@ -49,6 +49,24 @@ Auto-detection only fires when SDL reports the controller as a guitar or a drum 
 that reach the PC through an adapter usually present themselves as a plain gamepad, so set the
 port explicitly in that case.
 
+## Known issues
+
+- **A black shape is left over the menus.** After playing a song, a stepped black polygon stays
+  drawn over the menu background until the game is restarted. Playing is largely unaffected,
+  because the note highway draws over it.
+
+  What has been ruled out: it reproduces with the Deluxe plugin removed, so it is not the mod, and
+  neither FSR/RCAS nor any of the readback modes change it. The older fork this work is rebased
+  from does not show it, though it shows other, worse artifacts instead.
+
+  The likely cause is that `IT_SET_PREDICATION` is not implemented. It is the GPU packet for
+  conditional rendering, the game issues it around 1700 times per session, and the emulator parses
+  it and does nothing, so draws the game meant to skip run anyway. Confirming that means
+  implementing conditional rendering, which has not been attempted here. Seen on a Radeon RX 6500.
+
+- **The game crashes on an RTX 5090.** Reported on this hardware only; a Radeon RX 6500 runs it
+  fine. Not investigated.
+
 ## Running Rock Band 4 Deluxe
 
 The mod is a GoldHEN plugin, and two of its paths differ from a real console:
