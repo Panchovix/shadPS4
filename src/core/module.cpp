@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <algorithm>
+
 #include "common/alignment.h"
 #include "common/arch.h"
 #include "common/assert.h"
@@ -570,8 +572,16 @@ void Module::LoadSymbols() {
 }
 
 OrbisKernelModuleInfoEx Module::GetModuleInfoEx() const {
+    // The main executable is reported under its file name, as the real system does. Code that
+    // walks the module list - game plugins, for instance - looks for "eboot.bin", whereas the
+    // dynamic module info would name it "<module>.sprx".
+    auto reported_name = info.name;
+    if (id == 0) {
+        reported_name = {};
+        name.copy(reported_name.data(), std::min(name.size(), reported_name.size() - 1));
+    }
     return OrbisKernelModuleInfoEx{
-        .name = info.name,
+        .name = reported_name,
         .id = id,
         .tls_index = tls.modid,
         .tls_init_addr = tls.image_virtual_addr,
