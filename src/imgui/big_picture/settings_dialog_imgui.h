@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <functional>
 #include <map>
 #include <variant>
@@ -115,6 +117,14 @@ private:
     const std::vector<std::string> audioBackendOptions = {"SDL", "OpenAL"};
     const std::vector<std::string> presentModeOptions = {"Mailbox", "Fifo", "Immediate"};
     const std::vector<std::string> hideCursorOptions = {"Never", "Idle", "Always"};
+    // Index 0 means "no override": the port falls back to auto-detection from SDL. The rest
+    // line up with OrbisPadDeviceClass, so the index is the value stored in the config.
+    const std::vector<std::string> padDeviceClassOptions = {
+        "Auto",       "Standard",       "Guitar", "Drums", "DJ Turntable",
+        "Dance Mat",  "Navigation",     "Wheel",  "Stick", "Fight Stick",
+        "Gun"};
+    const std::vector<std::string> micPlayerOptions = {"Player 1", "Player 2", "Player 3",
+                                                       "Player 4"};
     const std::vector<std::string> trophySideOptions = {"left", "right", "top", "bottom"};
     const std::vector<std::string> readbacksModeOptions = {"Disabled", "Relaxed", "Precise"};
     // Windows static guest red-zone protection
@@ -129,6 +139,8 @@ private:
     int volumeSetting;
     bool showSplashSetting;
     int audioBackendSetting;
+    int micDeviceSetting;
+    std::vector<std::string> micDeviceOptions; // built from the devices SDL reports
 
     // Graphics tab
     int fullscreenModeSetting;
@@ -145,6 +157,8 @@ private:
     bool backgroundControllerSetting;
     int cursorStateSetting;
     int cursorTimeoutSetting;
+    std::array<int, 4> padDeviceClassSetting;
+    int micPlayerSetting;
 
     // Trophy tab
     bool trophyPopupDisabledSetting;

@@ -2,6 +2,7 @@
 //  SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <map>
+#include <SDL3/SDL_audio.h>
 #include <ranges>
 #include <ImGuiFileDialog.h>
 #include <cmrc/cmrc.hpp>
@@ -48,6 +49,20 @@ void SettingsWindow::LoadSettings(std::string profile) {
     showSplashSetting = EmulatorSettings.IsShowSplash();
     audioBackendSetting = EmulatorSettings.GetAudioBackend();
 
+    // Build the microphone list from what SDL reports right now, keeping the two special entries
+    // first so a config can disable capture or follow the system default.
+    micDeviceOptions = {"Default Device", "None"};
+    int mic_count = 0;
+    if (SDL_AudioDeviceID* mics = SDL_GetAudioRecordingDevices(&mic_count)) {
+        for (int i = 0; i < mic_count; i++) {
+            if (const char* mic_name = SDL_GetAudioDeviceName(mics[i])) {
+                micDeviceOptions.emplace_back(mic_name);
+            }
+        }
+        SDL_free(mics);
+    }
+    micDeviceSetting = GetComboIndex(EmulatorSettings.GetSDLMicDevice(), micDeviceOptions);
+
     /////////// Graphics Tab
     fullscreenModeSetting =
         GetComboIndex(EmulatorSettings.GetFullScreenMode(), fullscreenModeOptions);
@@ -64,6 +79,11 @@ void SettingsWindow::LoadSettings(std::string profile) {
     backgroundControllerSetting = EmulatorSettings.IsBackgroundControllerInput();
     cursorStateSetting = EmulatorSettings.GetCursorState();
     cursorTimeoutSetting = EmulatorSettings.GetCursorHideTimeout();
+    const auto pad_classes = EmulatorSettings.GetSpecialPadClassPorts();
+    for (size_t i = 0; i < padDeviceClassSetting.size(); i++) {
+        padDeviceClassSetting[i] = pad_classes[i];
+    }
+    micPlayerSetting = EmulatorSettings.GetMicPlayerIndex() - 1;
 
     /////////// Trophy Tab
     trophyPopupDisabledSetting = EmulatorSettings.IsTrophyPopupDisabled();
@@ -110,6 +130,7 @@ void SettingsWindow::SaveSettings(std::string profile) {
     EmulatorSettings.SetVolumeSlider(volumeSetting, isSpecific);
     EmulatorSettings.SetShowSplash(showSplashSetting, isSpecific);
     EmulatorSettings.SetAudioBackend(audioBackendSetting, isSpecific);
+    EmulatorSettings.SetSDLMicDevice(micDeviceOptions.at(micDeviceSetting), isSpecific);
 
     /////////// Graphics Tab
     bool isFullscreen = fullscreenModeSetting != 0;
@@ -129,6 +150,12 @@ void SettingsWindow::SaveSettings(std::string profile) {
     EmulatorSettings.SetBackgroundControllerInput(backgroundControllerSetting, isSpecific);
     EmulatorSettings.SetCursorState(cursorStateSetting, isSpecific);
     EmulatorSettings.SetCursorHideTimeout(cursorTimeoutSetting, isSpecific);
+    std::array<int, 4> pad_classes_out{};
+    for (size_t i = 0; i < padDeviceClassSetting.size(); i++) {
+        pad_classes_out[i] = padDeviceClassSetting[i];
+    }
+    EmulatorSettings.SetSpecialPadClassPorts(pad_classes_out, isSpecific);
+    EmulatorSettings.SetMicPlayerIndex(micPlayerSetting + 1, isSpecific);
 
     /////////// Trophy Tab
     EmulatorSettings.SetTrophyPopupDisabled(trophyPopupDisabledSetting, isSpecific);
@@ -680,6 +707,7 @@ void SettingsWindow::DrawSettingsTable(SettingsCategory category) {
             AddSettingSliderInt("Volume", volumeSetting, 0, 500);
             AddSettingCheckbox("Show Splash Screen When Launching Game", showSplashSetting);
             AddSettingCombo("Audio Backend", audioBackendSetting, audioBackendOptions);
+            AddSettingCombo("Microphone", micDeviceSetting, micDeviceOptions);
 
             ImGui::EndTable();
         }
@@ -716,6 +744,12 @@ void SettingsWindow::DrawSettingsTable(SettingsCategory category) {
 
             if (cursorStateSetting == 1) {
                 AddSettingSliderInt("Hide Cursor Idle Timeout", cursorTimeoutSetting, 1, 10);
+            }
+
+            AddSettingCombo("Microphone Player", micPlayerSetting, micPlayerOptions);
+            for (size_t i = 0; i < padDeviceClassSetting.size(); i++) {
+                AddSettingCombo(fmt::format("Player {} Device Class", i + 1),
+                                padDeviceClassSetting[i], padDeviceClassOptions);
             }
 
             ImGui::EndTable();
