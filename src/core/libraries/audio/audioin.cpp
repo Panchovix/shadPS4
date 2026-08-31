@@ -5,9 +5,11 @@
 #include "audioin_backend.h"
 #include "audioin_error.h"
 #include "common/logging/log.h"
+#include "core/emulator_settings.h"
 #include "core/libraries/audio/audioin.h"
 #include "core/libraries/error_codes.h"
 #include "core/libraries/libs.h"
+#include "core/user_settings.h"
 
 namespace Libraries::AudioIn {
 
@@ -63,6 +65,18 @@ int PS4_SYSV_ABI sceAudioInOpen(Libraries::UserService::OrbisUserServiceUserId u
         // here
         audio = std::make_unique<SDLAudioIn>();
         initOnce = true;
+    }
+
+    // Only one host microphone is exposed, so capture is limited to a single player slot,
+    // configurable so that the singer does not have to be the same slot that drives an
+    // instrument. Refusing the other slots keeps them from all binding to that same device,
+    // which games with per-player vocals (Rock Band) rely on to fall back cleanly.
+    const auto* user = UserManagement.GetUserByID(userId);
+    const int mic_player = EmulatorSettings.GetMicPlayerIndex();
+    if (user == nullptr || user->player_index != mic_player) {
+        LOG_WARNING(Lib_AudioIn, "Refusing audio input for userId={} (mic belongs to player {})",
+                    userId, mic_player);
+        return ORBIS_AUDIO_IN_ERROR_PORT_FULL;
     }
 
     if (len == 0 || len > 2048) {

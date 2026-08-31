@@ -371,6 +371,9 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(InputSettings, cursor_state, cursor_hide_time
 // -------------------------------
 struct AudioSettings {
     Setting<u32> audio_backend{AudioBackend::SDL};
+    // Which player slot owns the single host microphone (1-4). Only one player can capture at
+    // a time, so this decides who sings while the other slots drive instruments.
+    Setting<int> mic_player_index{1};
     Setting<std::string> sdl_mic_device{"Default Device"};
     Setting<std::string> sdl_main_output_device{"Default Device"};
     Setting<std::string> sdl_padSpk_output_device{"Default Device"};
@@ -398,7 +401,7 @@ struct AudioSettings {
     }
 };
 
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(AudioSettings, audio_backend, sdl_mic_device,
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(AudioSettings, audio_backend, mic_player_index, sdl_mic_device,
                                    sdl_main_output_device, sdl_padSpk_output_device,
                                    openal_mic_device, openal_main_output_device,
                                    openal_padSpk_output_device, openal_hrtf, openal_output_mode)
@@ -713,6 +716,7 @@ public:
 
     // Audio settings
     SETTING_FORWARD(m_audio, AudioBackend, audio_backend)
+    SETTING_FORWARD(m_audio, MicPlayerIndex, mic_player_index)
     SETTING_FORWARD(m_audio, SDLMicDevice, sdl_mic_device)
     SETTING_FORWARD(m_audio, SDLMainOutputDevice, sdl_main_output_device)
     SETTING_FORWARD(m_audio, SDLPadSpkOutputDevice, sdl_padSpk_output_device)

@@ -10,6 +10,24 @@
 
 namespace Libraries::AudioIn {
 
+// Resolves a recording device by the name SDL reports for it. Returns 0 when there is no match.
+static SDL_AudioDeviceID FindRecordingDeviceByName(std::string_view wanted) {
+    int count = 0;
+    SDL_AudioDeviceID* devices = SDL_GetAudioRecordingDevices(&count);
+    if (devices == nullptr) {
+        return 0;
+    }
+    SDL_AudioDeviceID found = 0;
+    for (int i = 0; i < count && found == 0; i++) {
+        const char* device_name = SDL_GetAudioDeviceName(devices[i]);
+        if (device_name != nullptr && wanted == device_name) {
+            found = devices[i];
+        }
+    }
+    SDL_free(devices);
+    return found;
+}
+
 class SDLInPortBackend : public PortInBackend {
 public:
     explicit SDLInPortBackend(const PortIn& port) : port(port) {
@@ -30,12 +48,21 @@ public:
             devId = SDL_AUDIO_DEVICE_DEFAULT_RECORDING;
             LOG_INFO(Lib_AudioIn, "Using default audio input device");
         } else {
-            try {
-                devId = static_cast<uint32_t>(std::stoul(micDevStr));
-                LOG_INFO(Lib_AudioIn, "Using audio input device ID: {}", devId);
-            } catch (const std::exception& e) {
-                nullDevice = true;
-                LOG_WARNING(Lib_AudioIn, "Invalid device ID '{}', disabling input", micDevStr);
+            // Prefer matching by device name: SDL device ids are assigned per run and do not
+            // survive a replug or a reboot, so a stored id would silently select the wrong
+            // microphone. Numeric values are still accepted for configs written earlier.
+            devId = FindRecordingDeviceByName(micDevStr);
+            if (devId != 0) {
+                LOG_INFO(Lib_AudioIn, "Using audio input device '{}' (id {})", micDevStr, devId);
+            } else {
+                try {
+                    devId = static_cast<uint32_t>(std::stoul(micDevStr));
+                    LOG_INFO(Lib_AudioIn, "Using audio input device ID: {}", devId);
+                } catch (const std::exception&) {
+                    nullDevice = true;
+                    LOG_WARNING(Lib_AudioIn, "Unknown audio input device '{}', disabling input",
+                                micDevStr);
+                }
             }
         }
 
